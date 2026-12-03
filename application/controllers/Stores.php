@@ -1,0 +1,62 @@
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
+
+/** Manajemen toko / cabang (khusus super admin) */
+class Stores extends MY_Controller
+{
+	public function __construct()
+	{
+		parent::__construct();
+		$this->require_role('superadmin');
+	}
+
+	public function index()
+	{
+		$this->render('stores/index', array('title' => 'Data Toko', 'stores' => $this->Store_model->all()));
+	}
+
+	public function form($id = NULL)
+	{
+		$store = $id ? $this->Store_model->get($id) : NULL;
+		if ($id && ! $store) show_404();
+
+		if ($this->input->method() === 'post') {
+			$unique = $store && $store['code'] === $this->input->post('code') ? '' : '|is_unique[stores.code]';
+			$this->form_validation->set_rules('code', 'Kode Toko', 'required|trim|alpha_dash|max_length[20]' . $unique);
+			$this->form_validation->set_rules('name', 'Nama Toko', 'required|trim|max_length[100]');
+			if ($this->form_validation->run()) {
+				$data = array(
+					'code'           => strtoupper($this->input->post('code', TRUE)),
+					'name'           => $this->input->post('name', TRUE),
+					'address'        => $this->input->post('address', TRUE),
+					'phone'          => $this->input->post('phone', TRUE),
+					'receipt_footer' => $this->input->post('receipt_footer', TRUE),
+					'is_active'      => $this->input->post('is_active') ? 1 : 0,
+				);
+				$this->load->model('Shared_model');
+				if ($this->Shared_model->is_ready()) {
+					$data['ikut_bahan_gabungan'] = $this->input->post('ikut_bahan_gabungan') ? 1 : 0;
+				}
+				if ($this->db->field_exists('pakai_antrian', 'stores')) {
+					$data['pakai_antrian'] = $this->input->post('pakai_antrian') ? 1 : 0;
+				}
+				$this->Store_model->save($data, $id);
+				$this->session->set_flashdata('success', 'Data toko disimpan.');
+				redirect('stores');
+			}
+		}
+		$this->render('stores/form', array('title' => $id ? 'Edit Toko' : 'Tambah Toko', 'store' => $store));
+	}
+
+	public function delete($id)
+	{
+		if ($this->input->method() !== 'post') show_404();
+		if ( ! $this->Store_model->can_delete($id)) {
+			$this->session->set_flashdata('error', 'Toko sudah memiliki user/transaksi. Nonaktifkan saja.');
+		} else {
+			$this->Store_model->delete($id);
+			$this->session->set_flashdata('success', 'Toko dihapus.');
+		}
+		redirect('stores');
+	}
+}
