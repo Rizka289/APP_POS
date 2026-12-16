@@ -140,14 +140,15 @@
 		var fd = new FormData();
 		fd.append(APP.csrfName, APP.csrfHash);
 		Object.keys(data || {}).forEach(function (k) { fd.append(k, data[k]); });
-		return fetch(APP.base + url, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function (r) { return r.json(); });
+		return fetch(APP.base + url, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(readJson);
 	}
 
 	document.addEventListener('click', function (e) {
 		var b = e.target.closest('[data-to]');
 		if (b) {
 			b.disabled = true;
-			post('antrian/status/' + b.dataset.id + '/' + b.dataset.to).then(function (res) { if (!res.ok) alert(res.message); load(); });
+			post('antrian/status/' + b.dataset.id + '/' + b.dataset.to).then(function (res) { if (!res.ok) alert(res.message); load(); })
+				.catch(function (err) { ajaxError(err); });
 			return;
 		}
 		var p = e.target.closest('[data-pay]');
@@ -185,10 +186,10 @@
 			.then(function (res) {
 				if (!res.ok) { alert(res.message); return; }
 				payModal.hide();
-				if ($('pPrint').checked) window.open(res.receipt_url + '?print=1', 'struk', 'width=380,height=600');
+				if ($('pPrint').checked) printReceipt(res.receipt_url);
 				load();
 			})
-			.catch(function () { alert('Gagal terhubung ke server.'); })
+			.catch(function (err) { ajaxError(err); })
 			.finally(function () { busy = false; $('pSave').disabled = false; });
 	}
 

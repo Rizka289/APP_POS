@@ -5,7 +5,7 @@
 		<a href="<?= site_url('stores/form') ?>" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Tambah Toko</a>
 	</div>
 	<div class="table-responsive"><table class="table table-hover mb-0">
-		<thead class="table-light"><tr><th>Kode</th><th>Nama</th><th>Alamat</th><th>Telepon</th><th>Bahan Gabungan</th><th>Status</th><th width="150"></th></tr></thead>
+		<thead class="table-light"><tr><th>Kode</th><th>Nama</th><th>Alamat</th><th>Telepon</th><th>Kelompok Bahan</th><th>Status</th><th width="150"></th></tr></thead>
 		<tbody>
 		<?php foreach ($stores as $s): ?>
 			<tr>
@@ -13,7 +13,7 @@
 				<td class="fw-semibold"><?= e($s['name']) ?></td>
 				<td><?= e($s['address']) ?></td>
 				<td><?= e($s['phone']) ?></td>
-				<td><?= ! empty($s['ikut_bahan_gabungan']) ? '<span class="badge bg-warning text-dark">Ikut</span>' : '<span class="text-muted small">-</span>' ?></td>
+				<td><?= ! empty($s['material_group_id']) && isset($gmap[$s['material_group_id']]) ? '<span class="badge bg-warning text-dark">' . e($gmap[$s['material_group_id']]) . '</span>' : '<span class="text-muted small">-</span>' ?></td>
 				<td><?= $s['is_active'] ? '<span class="badge bg-success">Aktif</span>' : '<span class="badge bg-secondary">Nonaktif</span>' ?></td>
 				<td class="text-end">
 					<a href="<?= site_url('stores/form/' . $s['id']) ?>" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>

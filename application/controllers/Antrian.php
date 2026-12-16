@@ -45,6 +45,7 @@ class Antrian extends MY_Controller
 	/** AJAX: data antrian hari ini */
 	public function data()
 	{
+		session_write_close(); // baca-saja: jangan mengunci sesi (polling tiap 5 detik)
 		if ( ! $this->store_id) return $this->json(array('ok' => FALSE, 'rows' => array()));
 		$rows = $this->Sale_model->queue_list($this->store_id, date('Y-m-d'));
 		$out = array();

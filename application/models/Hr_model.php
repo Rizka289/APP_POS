@@ -49,6 +49,15 @@ class Hr_model extends CI_Model
 		return $this->db->get_where('employees', array('id' => (int) $id))->row_array();
 	}
 
+	/** Karyawan aktif dengan nama sama di toko lain (cegah terdaftar dobel) */
+	public function same_name_elsewhere($name, $store_id, $except_id = 0)
+	{
+		$this->db->select('e.id, s.name AS store_name')->from('employees e')->join('stores s', 's.id = e.store_id')
+			->where('e.is_active', 1)->where('LOWER(TRIM(e.name))', strtolower(trim($name)))->where('e.store_id !=', (int) $store_id);
+		if ($except_id) $this->db->where('e.id !=', (int) $except_id);
+		return $this->db->get()->row_array();
+	}
+
 	public function save_employee($data, $id = NULL)
 	{
 		foreach (array('contract_end', 'pay_day', 'phone', 'note') as $k) {
@@ -60,6 +69,25 @@ class Hr_model extends CI_Model
 		}
 		$this->db->insert('employees', $data);
 		return (int) $this->db->insert_id();
+	}
+
+	/** Hapus karyawan. Hanya bila belum pernah digaji (riwayat gaji & Buku Kas tetap utuh). */
+	public function delete_employee($id)
+	{
+		$e = $this->employee($id);
+		if ( ! $e) return array(FALSE, 'Karyawan tidak ditemukan.');
+		$paid = $this->db->where('employee_id', (int) $id)->count_all_results('payrolls');
+		if ($paid) {
+			return array(FALSE, $e['name'] . ' sudah punya ' . $paid . ' riwayat gaji, jadi tidak bisa dihapus. '
+				. 'Gunakan tombol Ganti → "Berhentikan saja" supaya riwayatnya tetap tercatat.');
+		}
+		$this->db->trans_start();
+		$this->db->where('replaced_by', (int) $id)->update('employees', array('replaced_by' => NULL));
+		$this->db->delete('employees', array('id' => (int) $id));
+		$this->db->trans_complete();
+		return $this->db->trans_status()
+			? array(TRUE, 'Karyawan ' . $e['name'] . ' dihapus.')
+			: array(FALSE, 'Gagal menghapus karyawan.');
 	}
 
 	/** Hentikan karyawan (resign / habis kontrak) */
@@ -148,6 +176,25 @@ class Hr_model extends CI_Model
 		$ded   = max(0, (float) $d['deduction']);
 		$total = $base + $ot + $bonus - $ded;
 		if ($d['period_to'] < $d['period_from']) return array(FALSE, 'Periode tidak valid.');
+		// pengaman salah ketik (mis. tahun 2027): maksimal 31 hari ke depan
+		$limit = date('Y-m-d', strtotime('+31 days'));
+		if ($d['paid_date'] > $limit || $d['period_to'] > $limit) {
+			return array(FALSE, 'Tanggal ' . tgl(max($d['paid_date'], $d['period_to'])) . ' terlalu jauh ke depan (maks. 31 hari). Cek tahun / bulannya.');
+		}
+		// bayar di muka: tanggal bayar di masa depan, atau periode kerja melewati tanggal bayar
+		// (mis. karyawan berhenti lebih awal & langsung dilunasi). Harus dicentang dengan sengaja.
+		$advance = $d['paid_date'] > date('Y-m-d') || $d['period_to'] > $d['paid_date'];
+		if ($advance && empty($d['advance'])) {
+			return array(FALSE, 'Periode kerja s/d ' . tgl($d['period_to']) . ' / tanggal bayar ' . tgl($d['paid_date'])
+				. ' melewati hari ini. Kalau memang dibayar di muka (mis. karyawan berhenti lebih awal dan dilunasi sekarang), '
+				. 'centang "Bayar di muka" lalu simpan lagi.');
+		}
+		if ($d['period_from'] < $emp['start_date']) {
+			return array(FALSE, 'Periode mulai sebelum tanggal mulai kerja ' . $emp['name'] . ' (' . tgl($emp['start_date']) . ').');
+		}
+		if ($emp['stop_date'] && $d['period_to'] > $emp['stop_date']) {
+			return array(FALSE, $emp['name'] . ' berhenti per ' . tgl($emp['stop_date']) . ', periode tidak boleh melewati tanggal itu.');
+		}
 		if ($total <= 0) return array(FALSE, 'Total gaji harus lebih dari 0.');
 		$last = $this->last_paid_to($emp['id']);
 		if ($last && $d['period_from'] <= $last) {
@@ -170,9 +217,10 @@ class Hr_model extends CI_Model
 		if ($ded > 0) $extra[] = 'potongan ' . rupiah($ded);
 		$this->db->insert('journals', array(
 			'store_id' => $emp['store_id'], 'user_id' => (int) $user_id,
-			'trx_date' => $d['period_to'], 'type' => 'out', 'category' => 'Gaji Karyawan',
+			'trx_date' => $d['period_to'] > $d['paid_date'] ? $d['paid_date'] : $d['period_to'], 'type' => 'out', 'category' => 'Gaji Karyawan',
 			'description' => 'Gaji ' . $emp['name'] . ' ' . tgl($d['period_from']) . '-' . tgl($d['period_to'])
-				. ' (' . (float) $days . ' hari' . ($extra ? ', ' . implode(', ', $extra) : '') . '), dibayar ' . tgl($d['paid_date']),
+				. ' (' . (float) $days . ' hari' . ($extra ? ', ' . implode(', ', $extra) : '') . '), dibayar ' . tgl($d['paid_date'])
+				. ($advance ? ' [di muka]' : ''),
 			'amount' => $total, 'ref_type' => 'payroll', 'ref_id' => $pid,
 		));
 		$this->db->trans_complete();

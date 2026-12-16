@@ -12,7 +12,9 @@ class Stores extends MY_Controller
 
 	public function index()
 	{
-		$this->render('stores/index', array('title' => 'Data Toko', 'stores' => $this->Store_model->all()));
+		$this->load->model('Shared_model');
+		$gmap = array_column($this->Shared_model->groups(), 'name', 'id');
+		$this->render('stores/index', array('title' => 'Data Toko', 'stores' => $this->Store_model->all(), 'gmap' => $gmap));
 	}
 
 	public function form($id = NULL)
@@ -35,7 +37,13 @@ class Stores extends MY_Controller
 				);
 				$this->load->model('Shared_model');
 				if ($this->Shared_model->is_ready()) {
-					$data['ikut_bahan_gabungan'] = $this->input->post('ikut_bahan_gabungan') ? 1 : 0;
+					// kelompok usaha untuk bahan gabungan (boleh buat kelompok baru langsung)
+					$gid = (int) $this->input->post('material_group_id');
+					$new = trim((string) $this->input->post('new_group', TRUE));
+					if ($new !== '') $gid = $this->Shared_model->find_or_create_group($new);
+					if ($gid && ! $this->Shared_model->group($gid)) $gid = 0;
+					$data['material_group_id']   = $gid ?: NULL;
+					$data['ikut_bahan_gabungan'] = $gid ? 1 : 0;
 				}
 				if ($this->db->field_exists('pakai_antrian', 'stores')) {
 					$data['pakai_antrian'] = $this->input->post('pakai_antrian') ? 1 : 0;
@@ -45,7 +53,9 @@ class Stores extends MY_Controller
 				redirect('stores');
 			}
 		}
-		$this->render('stores/form', array('title' => $id ? 'Edit Toko' : 'Tambah Toko', 'store' => $store));
+		$this->load->model('Shared_model');
+		$this->render('stores/form', array('title' => $id ? 'Edit Toko' : 'Tambah Toko', 'store' => $store,
+			'groups' => $this->Shared_model->groups(), 'groups_ready' => $this->Shared_model->is_ready()));
 	}
 
 	public function delete($id)

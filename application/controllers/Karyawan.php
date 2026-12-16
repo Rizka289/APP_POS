@@ -52,6 +52,12 @@ class Karyawan extends MY_Controller
 			if ($this->form_validation->run()) {
 				$data = $this->input_employee();
 				$data['start_date'] = $this->input->post('start_date');
+				$dup = $this->Hr_model->same_name_elsewhere($data['name'], $row ? $row['store_id'] : $this->store_id, $id);
+				if ($dup && ! $this->input->post('confirm_dup')) {
+					$this->session->set_flashdata('warning', $data['name'] . ' sudah terdaftar aktif di ' . $dup['store_name']
+						. '. Kalau memang orang yang berbeda / bekerja di 2 lapak, centang "Tetap simpan" lalu simpan lagi.');
+					redirect(current_url());
+				}
 				if ( ! $row) { $data['store_id'] = $this->store_id; $data['is_active'] = 1; }
 				$this->Hr_model->save_employee($data, $id);
 				$this->session->set_flashdata('success', 'Data karyawan disimpan.');

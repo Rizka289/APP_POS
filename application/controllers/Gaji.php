@@ -49,6 +49,7 @@ class Gaji extends MY_Controller
 					'deduction' => $this->input->post('deduction'), 'paid_date' => $this->input->post('paid_date'),
 					'payment_method' => array_key_exists($this->input->post('payment_method'), payment_methods()) ? $this->input->post('payment_method') : 'cash',
 					'note' => trim((string) $this->input->post('note', TRUE)),
+					'advance' => (bool) $this->input->post('advance'),
 				), $this->user['id']);
 				$this->session->set_flashdata($res[0] ? 'success' : 'error', $res[1]);
 				redirect($res[0] ? 'gaji' : current_url());

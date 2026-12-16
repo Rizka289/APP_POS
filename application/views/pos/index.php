@@ -81,7 +81,14 @@
 			<div class="col-12"><div class="small text-muted">Atas nama: <b class="text-dark fs-6" id="mName">-</b></div></div>
 			<div class="col-12"><input id="note" class="form-control form-control-sm" placeholder="Catatan pesanan (opsional, mis. saus dipisah)"></div>
 		</div>
-		<div class="form-check mt-2"><input type="checkbox" class="form-check-input" id="autoPrint" checked><label class="form-check-label" for="autoPrint">Cetak struk otomatis</label></div>
+		<div class="d-flex align-items-center gap-3 mt-2">
+			<div class="form-check mb-0"><input type="checkbox" class="form-check-input" id="autoPrint" checked><label class="form-check-label" for="autoPrint">Cetak struk otomatis</label></div>
+			<div class="d-flex align-items-center gap-1 small ms-auto">Kertas
+				<select id="paper" class="form-select form-select-sm" style="width:auto">
+					<option value="58">58 mm (kecil)</option><option value="80">80 mm</option>
+				</select>
+			</div>
+		</div>
 	</div>
 	<div class="modal-footer">
 		<button class="btn btn-success btn-lg w-100" id="btnSave"><i class="bi bi-check2-circle"></i> Simpan Transaksi (Enter)</button>
@@ -166,7 +173,25 @@
 		if (it) it.qty++; else cart[p.id] = { id: p.id, name: p.name, price: +p.sell_price, qty: 1, stock: +p.stock, unit: p.unit };
 		renderCart();
 	}
+	// draft keranjang disimpan di browser (hilang otomatis setelah transaksi tersimpan)
+	var DRAFT = 'pos_draft_' + <?= (int) $scope_store ?>;
+	function saveDraft() {
+		try {
+			if (!Object.keys(cart).length) { sessionStorage.removeItem(DRAFT); return; }
+			sessionStorage.setItem(DRAFT, JSON.stringify({ cart: cart, customer: $('customer').value, note: $('note').value,
+				discount: $('discount').value, tax: $('tax').value }));
+		} catch (e) {}
+	}
+	function loadDraft() {
+		try {
+			var d = JSON.parse(sessionStorage.getItem(DRAFT) || 'null');
+			if (!d) return;
+			cart = d.cart || {}; $('customer').value = d.customer || ''; $('note').value = d.note || '';
+			$('discount').value = d.discount || 0; $('tax').value = d.tax || 0;
+		} catch (e) {}
+	}
 	function renderCart() {
+		saveDraft();
 		var ids = Object.keys(cart);
 		$('empty').style.display = ids.length ? 'none' : '';
 		$('cart').innerHTML = ids.map(function (id) {
@@ -281,7 +306,7 @@
 		fd.append('pay_later', later() ? 1 : 0);
 
 		fetch(APP.base + 'pos/checkout', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-			.then(function (r) { return r.json(); })
+			.then(readJson)
 			.then(function (res) {
 				if (!res.ok) { alert(res.message); return; }
 				payModal.hide();
@@ -299,7 +324,7 @@
 				renderCart(); search('', false); loadRekap();
 				$('search').focus();
 			})
-			.catch(function () { alert('Gagal terhubung ke server. Coba muat ulang halaman.'); })
+			.catch(function (err) { ajaxError(err, saveDraft); })
 			.finally(function () { saving = false; $('btnSave').disabled = false; });
 	}
 
@@ -309,12 +334,16 @@
 		if (e.key === 'F9') { e.preventDefault(); openPay(); }
 	});
 
+	// ukuran kertas struk disimpan di browser ini (dipakai halaman struk)
+	try { $('paper').value = localStorage.getItem('pos_paper') || '58'; } catch (e) {}
+	$('paper').addEventListener('change', function () { try { localStorage.setItem('pos_paper', this.value); } catch (e) {} });
+
 	payModal = new bootstrap.Modal($('payModal'));
 	// ---------- rekap hari ini per metode bayar ----------
 	var COLOR = { cash: 'success', qris: 'primary', transfer: 'info', debit: 'secondary' };
 	function loadRekap() {
 		fetch(APP.base + 'pos/rekap', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-			.then(function (r) { return r.json(); })
+			.then(readJson)
 			.then(function (d) {
 				if (!d.ok) return;
 				var h = '<b class="me-1"><i class="bi bi-calendar-check"></i> Hari ini' + (d.mine ? ' (transaksi saya)' : '') + ':</b>';
@@ -333,6 +362,8 @@
 	loadRekap();
 	setInterval(loadRekap, 60000);
 
+	loadDraft();
+	['customer', 'note', 'discount', 'tax'].forEach(function (id) { $(id).addEventListener('input', saveDraft); });
 	renderGrid(products); renderCart();
 })();
 </script>

@@ -1,5 +1,5 @@
 <?php
-defined('BASEPATH') OR exit('No direct script access allowed');
+defined('BASEPATH') or exit('No direct script access allowed');
 
 /** Pembukuan / Buku Kas: catat pemasukan & pengeluaran */
 class Journals extends MY_Controller
@@ -27,7 +27,8 @@ class Journals extends MY_Controller
 			$rows = array_merge($rows, $this->Shared_model->cash_rows($this->store_id, $from, $to));
 			usort($rows, function ($a, $b) {
 				if ($a['trx_date'] !== $b['trx_date']) return strcmp($a['trx_date'], $b['trx_date']);
-				$sa = $a['ref_type'] === 'shared'; $sb = $b['ref_type'] === 'shared';
+				$sa = $a['ref_type'] === 'shared';
+				$sb = $b['ref_type'] === 'shared';
 				if ($sa !== $sb) return $sa ? 1 : -1;                       // bahan gabungan setelah transaksi hari itu
 				return (int) preg_replace('/\D/', '', $a['id']) - (int) preg_replace('/\D/', '', $b['id']);
 			});
@@ -35,15 +36,31 @@ class Journals extends MY_Controller
 		if ($opening !== NULL && $bg_ready) $opening -= $this->Shared_model->cash_before($this->store_id, $from);
 		$t_in = $t_out = 0;
 		foreach ($rows as $r) {
-			if ($r['type'] === 'in') $t_in += $r['amount']; else $t_out += $r['amount'];
+			if ($r['type'] === 'in') $t_in += $r['amount'];
+			else $t_out += $r['amount'];
 		}
+		$run = $opening;
+		foreach ($rows as &$r) {
+			if ($run !== NULL) $run += $r['type'] === 'in' ? $r['amount'] : -$r['amount'];
+			$r['saldo'] = $run;
+		}
+		unset($r);
+		$rows = array_reverse($rows);
 
 		$this->render('journals/index', array(
 			'title'   => 'Buku Kas / Pembukuan',
-			'rows'    => $rows, 'opening' => $opening, 't_in' => $t_in, 't_out' => $t_out,
-			'from' => $from, 'to' => $to, 'type' => $type, 'cat' => $cat,
-			'cats'    => array_values(array_unique(array_merge($this->Journal_model->categories_used($this->store_id),
-				$bg_ready ? array('Bahan Gabungan') : array()))),
+			'rows'    => $rows,
+			'opening' => $opening,
+			't_in' => $t_in,
+			't_out' => $t_out,
+			'from' => $from,
+			'to' => $to,
+			'type' => $type,
+			'cat' => $cat,
+			'cats'    => array_values(array_unique(array_merge(
+				$this->Journal_model->categories_used($this->store_id),
+				$bg_ready ? array('Bahan Gabungan') : array()
+			))),
 		));
 	}
 
@@ -51,7 +68,7 @@ class Journals extends MY_Controller
 	{
 		$row = $id ? $this->Journal_model->get($id) : NULL;
 		if ($id) {
-			if ( ! $row) show_404();
+			if (! $row) show_404();
 			$this->assert_store($row['store_id']);
 			if ($row['ref_type']) {
 				$this->session->set_flashdata('error', 'Jurnal otomatis (penjualan/pembelian) tidak bisa diedit.');
@@ -101,7 +118,7 @@ class Journals extends MY_Controller
 	{
 		if ($this->input->method() !== 'post') show_404();
 		$row = $this->Journal_model->get($id);
-		if ( ! $row) show_404();
+		if (! $row) show_404();
 		$this->assert_store($row['store_id']);
 		if ($row['ref_type']) {
 			$this->session->set_flashdata('error', 'Jurnal otomatis tidak bisa dihapus. Batalkan transaksinya.');

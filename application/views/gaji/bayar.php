@@ -26,6 +26,12 @@
 					<select name="payment_method" class="form-select"><?php foreach (payment_methods() as $k => $l): ?><option value="<?= $k ?>"><?= $l ?></option><?php endforeach; ?></select></div>
 				<div class="col-md-8"><label class="form-label">Catatan</label><input name="note" class="form-control" value="<?= e(set_value('note')) ?>" placeholder="mis. lembur tgl 1 & 23 tidak ambil libur"></div>
 			</div>
+			<div class="form-check mt-3 p-2 ps-5 border rounded border-warning" id="advBox" style="display:none">
+				<input type="checkbox" class="form-check-input" name="advance" value="1" id="adv" <?= set_value('advance') ? 'checked' : '' ?>>
+				<label class="form-check-label" for="adv"><b>Bayar di muka</b> — periode kerja / tanggal bayar melewati hari ini
+					<small class="text-muted d-block">Mis. karyawan berhenti lebih awal sebelum kontrak habis dan langsung dilunasi sekarang,
+						atau gaji dibayarkan lebih dulu. Catatan Buku Kas memakai tanggal dibayar.</small></label>
+			</div>
 			<div class="d-flex justify-content-between align-items-center mt-3 p-3 bg-light rounded">
 				<span class="fs-5">TOTAL GAJI</span><span class="fs-3 fw-bold text-success" id="tot">Rp 0</span>
 			</div>
@@ -51,7 +57,21 @@
 		var a = $('pf').value, b = $('pt').value; if (!a || !b) return;
 		$('days').value = Math.max(0, Math.round((new Date(b) - new Date(a)) / 86400000) + 1); calc();
 	}
+	var TODAY = '<?= date('Y-m-d') ?>';
+	function adv() {
+		var paid = document.querySelector('[name=paid_date]').value, to = $('pt').value;
+		var need = (paid > TODAY) || (to > paid);
+		$('advBox').style.display = need ? '' : 'none';
+		if (!need) $('adv').checked = false;
+	}
 	$('pf').addEventListener('change', days); $('pt').addEventListener('change', days);
+	$('pt').addEventListener('change', adv); document.querySelector('[name=paid_date]').addEventListener('change', adv);
+	adv();
+	$('days').form.addEventListener('submit', function (e) {
+		var b = this.querySelector('button.btn-success');
+		if (b.disabled) { e.preventDefault(); return; }
+		b.disabled = true; b.innerHTML = 'Menyimpan...';
+	});
 	document.querySelectorAll('input').forEach(function (i) { i.addEventListener('input', calc); });
 	calc();
 })();

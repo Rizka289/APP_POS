@@ -10,12 +10,18 @@ $v = function ($k, $def = '') use ($store) { return e(set_value($k, $store ? $st
 				<div class="col-12"><label class="form-label">Alamat</label><input name="address" class="form-control" value="<?= $v('address') ?>"></div>
 				<div class="col-6"><label class="form-label">Telepon</label><input name="phone" class="form-control" value="<?= $v('phone') ?>"></div>
 				<div class="col-12"><label class="form-label">Catatan kaki struk</label><input name="receipt_footer" class="form-control" value="<?= $v('receipt_footer', 'Terima kasih atas kunjungan Anda') ?>"></div>
-				<?php if ($this->db->field_exists('ikut_bahan_gabungan', 'stores')): ?>
-				<div class="col-12 form-check ms-2">
-					<input type="checkbox" class="form-check-input" name="ikut_bahan_gabungan" value="1" id="ibg" <?= ($store && ! empty($store['ikut_bahan_gabungan'])) ? 'checked' : '' ?>>
-					<label class="form-check-label" for="ibg"><b>Ikut pembagian bahan gabungan</b>
-						<small class="text-muted d-block">Centang untuk lapak takoyaki. Biaya bahan bersama dibagi ke toko yang dicentang sesuai % penjualannya. Toko yang jualannya lain (punya stok sendiri) jangan dicentang.</small></label>
-				</div>
+				<?php if ( ! empty($groups_ready)): $cg = $store ? (int) $store['material_group_id'] : 0; ?>
+				<div class="col-md-6"><label class="form-label fw-semibold">Kelompok bahan gabungan</label>
+					<select name="material_group_id" class="form-select">
+						<option value="0">— Tidak ikut (bahan dicatat sendiri) —</option>
+						<?php foreach ($groups as $g): ?><option value="<?= $g['id'] ?>" <?= $cg === (int) $g['id'] ? 'selected' : '' ?>><?= e($g['name']) ?></option><?php endforeach; ?>
+					</select></div>
+				<div class="col-md-6"><label class="form-label">atau buat kelompok baru</label>
+					<input name="new_group" class="form-control" placeholder="mis. Penyetan"></div>
+				<div class="col-12"><small class="text-muted">Toko dengan jenis usaha yang sama (mis. semua lapak Takoyaki) dimasukkan ke kelompok yang sama.
+					Belanja bahan kelompok itu dibagi ke toko-tokonya sesuai % penjualan. Usaha yang baru 1 cabang boleh dibuatkan kelompok sendiri (100% ke toko itu).</small></div>
+				<?php elseif ($this->db->field_exists('ikut_bahan_gabungan', 'stores')): ?>
+				<div class="col-12"><div class="alert alert-warning small mb-0">Jalankan <b>database/update_kelompok_usaha.sql</b> untuk mengatur kelompok bahan gabungan.</div></div>
 				<?php endif; ?>
 				<?php if ($this->db->field_exists('pakai_antrian', 'stores')): ?>
 				<div class="col-12 form-check ms-2">

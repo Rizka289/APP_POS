@@ -35,8 +35,8 @@ $bal = $opening; ?>
 		<thead class="table-light"><tr><th>Tanggal</th><?php if ( ! $scope_store): ?><th>Toko</th><?php endif; ?><th>Kategori</th><th>Keterangan</th><th class="money">Masuk</th><th class="money">Keluar</th><?php if ($opening !== NULL): ?><th class="money">Saldo</th><?php endif; ?><th>Oleh</th><th></th></tr></thead>
 		<tbody>
 		<?php if (empty($rows)): ?><tr><td colspan="9" class="text-center text-muted py-4">Tidak ada catatan pada periode ini.</td></tr><?php endif; ?>
-		<?php foreach ($rows as $r):
-			if ($bal !== NULL) $bal += $r['type'] === 'in' ? $r['amount'] : -$r['amount']; ?>
+		<?php foreach ($rows as $r): ?>
+			<?php if ($bal !== NULL) $bal += $r['type'] === 'in' ? $r['amount'] : -$r['amount']; ?>
 			<tr>
 				<td><?= tgl($r['trx_date']) ?></td>
 				<?php if ( ! $scope_store): ?><td><?= e($r['store_name']) ?></td><?php endif; ?>
@@ -57,7 +57,7 @@ $bal = $opening; ?>
 				</td>
 				<td class="money text-success"><?= $r['type'] === 'in' ? rupiah($r['amount']) : '' ?></td>
 				<td class="money text-danger"><?= $r['type'] === 'out' ? rupiah($r['amount']) : '' ?></td>
-				<?php if ($opening !== NULL): ?><td class="money fw-semibold"><?= rupiah($bal) ?></td><?php endif; ?>
+				<?php if ($opening !== NULL): ?><td class="money fw-semibold"><?= rupiah($r['saldo']) ?></td><?php endif; ?>
 				<td class="small"><?= e($r['user_name']) ?></td>
 				<td class="text-end text-nowrap">
 					<?php if ( ! $r['ref_type']): ?>

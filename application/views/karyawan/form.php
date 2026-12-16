@@ -17,6 +17,8 @@ $v = function ($k, $def = '') use ($row) { $x = $row ? $row[$k] : $def; if ($k =
 				<b>Tgl gajian</b>: tanggal gaji dibayar tiap bulan (mis. 1 = gaji kerja bulan lalu dibayar tgl 1). Dipakai untuk pengingat di Dashboard.
 				Gaji dihitung <b>hari kerja × upah harian</b> + lembur/bonus − potongan.
 			</div>
+			<div class="form-check mt-2"><input type="checkbox" class="form-check-input" name="confirm_dup" value="1" id="cd">
+				<label class="form-check-label small text-muted" for="cd">Tetap simpan walau ada nama sama di lapak lain</label></div>
 			<hr>
 			<button class="btn btn-primary"><i class="bi bi-save"></i> Simpan</button>
 			<a href="<?= site_url('karyawan') ?>" class="btn btn-light">Batal</a>
